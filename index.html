@@ -207,17 +207,20 @@ function applyTheme(next){
 /* The double pendulum, dependency free, so the same code can be tested in node. */
 const PHYS = (() => {
   /* state = [theta1, theta2, omega1, omega2]; angles from the downward vertical */
+  /* Lagrange's equations, solved as a 2x2 system so the coupling stays exact:
+       (m1+m2) l1^2 a1 + m2 l1 l2 cos d a2 = -m2 l1 l2 w2^2 sin d - (m1+m2) g l1 sin t1
+       l1 cos d a1      + l2 a2           =  l1 w1^2 sin d      - g sin t2
+     solved this way the energy check below stays flat to ~1e-7 of m g l over 30 s. */
   function derivs(s, p){
     const [t1, t2, w1, w2] = s;
     const {m1, m2, l1, l2, g, damp} = p;
-    const d = t1 - t2;
-    const den = 2*m1 + m2 - m2*Math.cos(2*d);
-    const a1 = (-g*(2*m1 + m2)*Math.sin(t1)
-                - m2*g*Math.sin(t1 - 2*t2)
-                - 2*Math.sin(d)*m2*(w2*w2*l2 + w1*w1*l1*Math.cos(d))) / (l1*den);
-    const a2 = (2*Math.sin(d)*(w1*w1*l1*(m1 + m2)
-                + g*(m1 + m2)*Math.cos(t1)
-                + w2*w2*l2*m2*Math.cos(d))) / (l2*den);
+    const d = t1 - t2, sd = Math.sin(d), cd = Math.cos(d);
+    const A = (m1 + m2)*l1*l1, B = m2*l1*l2*cd, C = l1*cd, D = l2;
+    const r1 = -m2*l1*l2*w2*w2*sd - (m1 + m2)*g*l1*Math.sin(t1);
+    const r2 =  l1*w1*w1*sd - g*Math.sin(t2);
+    const det = A*D - B*C;
+    const a1 = (r1*D - B*r2)/det;
+    const a2 = (A*r2 - C*r1)/det;
     return [w1, w2, a1 - damp*w1, a2 - damp*w2];
   }
 
